@@ -36,7 +36,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build_nuitka.ps1
 
 Результат: **вся папка** `dist\2Wings\` — `2Wings.exe`, `TwoWingsUpdate.exe`, `assets\icons\`, DLL и прочие зависимости Nuitka. Локальные `bin\` и `utils\` намеренно не копируются.
 
-> **Важно:** распространяйте или копируйте **целиком папку** `dist\2Wings\`, а не один `2Wings.exe`. Без `flet_client\` и соседних DLL приложение не запустится.
+> **Важно:** распространяйте или копируйте **целиком папку** `dist\2Wings\`, а не один `2Wings.exe`. Без соседних DLL и `PySide6\` приложение не запустится.
 
 `2Wings.exe` собран с UAC-манifest (запуск от администратора). Двойной клик: UAC → фоновый daemon (трей) → GUI.
 
@@ -97,3 +97,12 @@ dist\2Wings\2Wings.exe --debug-console
 
 - **Daemon** (`2Wings.exe --daemon`) — tray, IPC, winws, обновления
 - **GUI** (`2Wings.exe`) — только окно на Qt, управление через IPC; без daemon не стартует
+
+## Подводные камни
+
+- Ставится `PySide6-Essentials` и пакет QFluentWidgets с `--no-deps` (`requirements-ui.txt`): обычная установка тянет весь PySide6 с WebEngine, а это около 100 МБ в установщике. `build_nuitka.ps1` такую сборку не пропускает.
+- `pip uninstall PySide6` задевает файлы `PySide6-Essentials`: после него переустанови Essentials с `--force-reinstall`.
+- Сборка идёт через MinGW (`--mingw64`), компилятор Nuitka скачивает сам. Visual Studio не нужна.
+- Сборка сначала удаляет `dist\2Wings`. Если там запускался обход, `WinDivert64.sys` занят и удаление падает: переименуй папку и собери снова.
+- Версия в файле — только числа: приставка `-dev` срезается в `build_nuitka.ps1`.
+- Агенту `-ExecutionPolicy Bypass` среда блокирует: запускать `powershell -File scripts\…`. Режим `-Publish` вслепую не запускать — порядок выпуска в скиле `twowings-release`.

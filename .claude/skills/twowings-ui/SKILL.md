@@ -8,7 +8,7 @@ description: >-
 
 # Интерфейс 2Wings
 
-Сначала прочитай раздел «Интерфейс: Fluent Design» в `AGENTS.md`. Образец экрана — параметры Windows 11; при сомнении следуй [рекомендациям Fluent](https://learn.microsoft.com/windows/apps/design/).
+Сначала прочитай `docs/UI.md`. Образец экрана — параметры Windows 11; при сомнении следуй [рекомендациям Fluent](https://learn.microsoft.com/windows/apps/design/).
 
 ## Порядок
 

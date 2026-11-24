@@ -9,7 +9,7 @@ description: >-
 
 # hosts и DNS в 2Wings
 
-Сначала прочитай раздел «Редактор hosts» в `AGENTS.md`.
+Сначала прочитай `docs/HOSTS.md`.
 
 ## Правила кода
 
