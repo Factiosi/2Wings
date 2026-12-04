@@ -13,7 +13,8 @@ from PySide6.QtWidgets import QApplication
 
 from src.modules.strategy_testing import cache
 from src.modules.strategy_testing import results as tr
-from src.modules.strategy_testing.probe import TargetProbeResult, load_targets, score_results
+from src.modules.strategy_testing import probe
+from src.modules.strategy_testing.probe import ProbeTarget, TargetProbeResult, load_targets, score_results
 from src.modules.strategy_testing.runner import INTER_STRATEGY_PAUSE_SECONDS
 from src.ui.pages.strategies import compute_expanded_state
 
@@ -68,13 +69,24 @@ class ScoreTests(unittest.TestCase):
         results.append(TargetProbeResult("C", ("HTTP:OK", "TLS1.2:ERROR", "TLS1.3:OK"), "10 ms"))
         self.assertEqual(score_results(results), (5, 6))
 
-    def test_youtube_ws_drops_tls12_of_googlevideo_only(self) -> None:
-        results = [
-            TargetProbeResult("Redirect", ("HTTP:OK", "TLS1.2:UNSUP", "TLS1.3:OK"), "10 ms", "redirector.googlevideo.com"),
-            TargetProbeResult("Web", ("HTTP:OK", "TLS1.2:ERROR", "TLS1.3:OK"), "10 ms", "www.youtube.com"),
-        ]
-        self.assertEqual(score_results(results), (2, 4))
-        self.assertEqual(score_results(results, youtube_ws=True), (2, 3))
+    def test_youtube_ws_retries_googlevideo_only(self) -> None:
+        # YouTube WS resets the first connection to a googlevideo.com address.
+        def run(answers):
+            calls = iter(answers)
+            with (
+                patch.object(probe, "_run_curl", side_effect=lambda url, extra: next(calls)),
+                patch.object(probe, "_probe_ping", return_value="10 ms"),
+            ):
+                return probe._probe_url(ProbeTarget("R", "https://redirector.googlevideo.com", None), youtube_ws=True)
+
+        self.assertEqual(run(["UNSUP", "OK", "OK", "OK"]).http_tokens, ("HTTP:OK", "TLS1.2:OK", "TLS1.3:OK"))
+        with (
+            patch.object(probe, "_run_curl", side_effect=["UNSUP", "OK", "OK"]) as curl,
+            patch.object(probe, "_probe_ping", return_value="10 ms"),
+        ):
+            result = probe._probe_url(ProbeTarget("W", "https://www.youtube.com", None), youtube_ws=True)
+        self.assertEqual(result.http_tokens, ("HTTP:UNSUP", "TLS1.2:OK", "TLS1.3:OK"))
+        self.assertEqual(curl.call_count, 3)
 
 
 class ResultCacheSchemaTests(unittest.TestCase):

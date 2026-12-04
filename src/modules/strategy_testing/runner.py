@@ -213,11 +213,11 @@ class StrategyTestRunner:
         def on_target(result) -> None:
             tr.apply_probe_result(strategy.id, result, version=job.version)
 
-        results = probe_all_targets_with_callback(on_target)
+        results = probe_all_targets_with_callback(on_target, youtube_ws=get_settings().youtube_ws != "disabled")
         for line in format_probe_lines(results):
             tls.append_from_console(line)
 
-        passed, score_total = score_results(results, youtube_ws=get_settings().youtube_ws != "disabled")
+        passed, score_total = score_results(results)
         status = _score_to_status(passed, score_total) if score_total else "unknown"
         detail = ""
         if status == "unknown":

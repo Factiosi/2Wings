@@ -31,7 +31,6 @@ class TargetProbeResult:
     name: str
     http_tokens: tuple[str, ...]
     ping: str
-    host: str = ""
 
 
 def load_targets(path: Path | None = None) -> list[ProbeTarget]:
@@ -144,8 +143,23 @@ def _probe_ping(host: str) -> str:
     return "n/a"
 
 
-def _probe_url(target: ProbeTarget) -> TargetProbeResult:
+# YouTube WS of Flowseal (wssize-retry.lua) resets the first connection to a
+# googlevideo.com address whose name winws2 does not know yet; a browser connects
+# again at once, curl does not. So these addresses get one more try.
+YOUTUBE_WS_DOMAIN = "googlevideo.com"
+
+
+def _url_host(url: str) -> str:
+    return url.replace("https://", "").replace("http://", "").split("/")[0].lower()
+
+
+def _youtube_ws_host(host: str) -> bool:
+    return host == YOUTUBE_WS_DOMAIN or host.endswith("." + YOUTUBE_WS_DOMAIN)
+
+
+def _probe_url(target: ProbeTarget, *, youtube_ws: bool = False) -> TargetProbeResult:
     assert target.url
+    retry = youtube_ws and _youtube_ws_host(_url_host(target.url))
     tokens: list[str] = []
     for label, extra in (
         ("HTTP", ["--http1.1"]),
@@ -153,6 +167,8 @@ def _probe_url(target: ProbeTarget) -> TargetProbeResult:
         ("TLS1.3", ["--tlsv1.3", "--tls-max", "1.3"]),
     ):
         status = _run_curl(target.url, extra)
+        if retry and status != "OK":
+            status = _run_curl(target.url, extra)
         if status == "OK":
             tokens.append(f"{label}:OK")
         elif status == "UNSUP":
@@ -162,14 +178,13 @@ def _probe_url(target: ProbeTarget) -> TargetProbeResult:
         else:
             tokens.append(f"{label}:ERROR")
 
-    host = target.url.replace("https://", "").replace("http://", "").split("/")[0]
-    ping = _probe_ping(host)
-    return TargetProbeResult(target.name, tuple(tokens), ping, host)
+    ping = _probe_ping(_url_host(target.url))
+    return TargetProbeResult(target.name, tuple(tokens), ping)
 
 
-def _probe_target(target: ProbeTarget) -> TargetProbeResult:
+def _probe_target(target: ProbeTarget, *, youtube_ws: bool = False) -> TargetProbeResult:
     if target.url:
-        return _probe_url(target)
+        return _probe_url(target, youtube_ws=youtube_ws)
     ping = _probe_ping(target.ping_host or "")
     return TargetProbeResult(target.name, (), ping)
 
@@ -186,6 +201,7 @@ def probe_all_targets_with_callback(
     on_target,
     *,
     targets: list[ProbeTarget] | None = None,
+    youtube_ws: bool = False,
 ) -> list[TargetProbeResult]:
     items = targets or load_targets()
     if not items:
@@ -193,7 +209,7 @@ def probe_all_targets_with_callback(
     order = {item.name: index for index, item in enumerate(items)}
     collected: list[TargetProbeResult] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_PARALLEL) as pool:
-        futures = {pool.submit(_probe_target, item): item for item in items}
+        futures = {pool.submit(_probe_target, item, youtube_ws=youtube_ws): item for item in items}
         for future in concurrent.futures.as_completed(futures):
             result = future.result()
             on_target(result)
@@ -205,24 +221,15 @@ def probe_all_targets_with_callback(
 # TLS 1.3 is shown but not scored: curl on Windows 10 (Schannel) cannot do it, and
 # sites still accept TLS 1.2, so a strategy that passes everything else works fully.
 UNSCORED_LABELS = ("TLS1.3:",)
-# YouTube WS shrinks the TCP window for googlevideo.com; curl's TLS 1.2 handshake
-# breaks on it (code 35) while TLS 1.3, which browsers use, passes.
-YOUTUBE_WS_DOMAIN = "googlevideo.com"
 
 
-def _youtube_ws_host(host: str) -> bool:
-    host = host.lower()
-    return host == YOUTUBE_WS_DOMAIN or host.endswith("." + YOUTUBE_WS_DOMAIN)
-
-
-def score_results(results: list[TargetProbeResult], *, youtube_ws: bool = False) -> tuple[int, int]:
+def score_results(results: list[TargetProbeResult]) -> tuple[int, int]:
     passed = 0
     total = 0
     for item in results:
         if item.http_tokens:
-            skip_tls12 = youtube_ws and _youtube_ws_host(item.host)
             for token in item.http_tokens:
-                if token.startswith(UNSCORED_LABELS) or (skip_tls12 and token.startswith("TLS1.2:")):
+                if token.startswith(UNSCORED_LABELS):
                     continue
                 total += 1
                 if token.endswith(":OK"):
