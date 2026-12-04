@@ -90,6 +90,7 @@ class _Cell(QWidget):
 
     def show_value(self, text: str, color: tuple[str, str]) -> None:
         if self.ring is not None:
+            self.ring.hide()
             self.ring.setParent(None)
             self.ring.deleteLater()
             self.ring = None

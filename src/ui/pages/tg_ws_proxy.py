@@ -80,6 +80,7 @@ class TgWsProxyPage(Page):
             return
         self._rows.remove(entry)
         self._dc_layout.removeWidget(entry[0])
+        entry[0].hide()
         entry[0].setParent(None)
         entry[0].deleteLater()
         self._commit()

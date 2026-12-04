@@ -72,6 +72,7 @@ class _Host(QWidget):
         if self.page is not None:
             self.page.stop()
             self._layout.removeWidget(self.page)
+            self.page.hide()
             self.page.setParent(None)
             self.page.deleteLater()
             self.page = None

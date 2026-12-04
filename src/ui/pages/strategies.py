@@ -90,7 +90,9 @@ class _StrategyRow(SimpleCardWidget):
     """Left part ticks the strategy, right part opens the probe table below."""
 
     def __init__(self, page: "StrategiesPage", strategy: Strategy, *, expanded: bool, running: bool) -> None:
-        super().__init__()
+        # Without a parent the row is a window of its own until it joins the list:
+        # with Direct3D composition it flashes on screen as an empty white window.
+        super().__init__(page._list_holder)
         self._page = page
         self.strategy_id = strategy.id
         outer = QVBoxLayout(self)
@@ -325,6 +327,7 @@ class StrategiesPage(Page):
         fresh = self._new_row(strategy)
         self._list.insertWidget(index, fresh)
         self._list.removeWidget(old)
+        old.hide()
         old.setParent(None)
         old.deleteLater()
         self._rows[strategy_id] = fresh
