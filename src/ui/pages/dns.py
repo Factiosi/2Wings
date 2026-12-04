@@ -26,6 +26,28 @@ CUSTOM_DNS_KEY = "__custom__"
 FLUSH_LABEL_MS = 5000
 
 
+def _adapter_infos(state) -> list:
+    if state.selected_adapter == ALL_ADAPTERS_KEY:
+        return list(state.all_adapters_info)
+    return [state.adapter_info] if state.adapter_info else []
+
+
+def current_choice(state, providers: dict[str, tuple[list[str], list[str]]]) -> tuple[str, list[str]]:
+    """The dropdown value for the DNS the adapters use now, and its addresses for "own settings"."""
+    infos = _adapter_infos(state)
+    if not infos:
+        return AUTO_DNS_KEY, []
+    if all(info.dhcp for info in infos):
+        return AUTO_DNS_KEY, []
+    first = infos[0]
+    if any(info.dhcp or info.ipv4 != first.ipv4 for info in infos) or not first.ipv4:
+        return AUTO_DNS_KEY, []
+    for key, (ipv4, _ipv6) in providers.items():
+        if set(first.ipv4) <= set(ipv4):
+            return key, []
+    return CUSTOM_DNS_KEY, first.ipv4[:2]
+
+
 class DnsPage(Page):
     title = "Изменение DNS"
 
@@ -52,6 +74,7 @@ class DnsPage(Page):
             provider_options.append((key, f"{name} ({desc})"))
             self._providers_map[key] = (ipv4, ipv6)
         provider_options.append((CUSTOM_DNS_KEY, "Свои настройки DNS"))
+        self._dns_choice, custom = current_choice(state, self._providers_map)
 
         self._dns_card = select_card("DNS", provider_options, self._dns_choice, self._on_dns_choice_change, icon=Lucide("globe"))
         self._dns_card.select.setMinimumWidth(340)
@@ -60,7 +83,6 @@ class DnsPage(Page):
         self._primary.textChanged.connect(lambda _text: self._update_apply_button())
         self._secondary.textChanged.connect(lambda _text: self._update_apply_button())
         self._custom = Panel(self._primary, self._secondary)
-        self._custom.setVisible(False)
 
         self._apply_btn = PrimaryPushButton("Применить")
         self._apply_btn.clicked.connect(self._apply)
@@ -68,6 +90,11 @@ class DnsPage(Page):
         self._reset_btn.clicked.connect(self._reset_dns)
         self._flush_btn = PushButton("Сбросить DNS-кэш")
         self._flush_btn.clicked.connect(self._flush)
+
+        self._fill_custom(custom)
+        self._custom.setVisible(self._dns_choice == CUSTOM_DNS_KEY)
+        self._applied_snapshot = self._snapshot()
+        self._update_apply_button()
 
         self._refresh_status(state)
         self.add(
@@ -80,6 +107,17 @@ class DnsPage(Page):
                 Panel(row(self._apply_btn, self._reset_btn, self._flush_btn)),
             ),
         )
+
+    def _fill_custom(self, addresses: list[str]) -> None:
+        self._primary.setText(addresses[0] if addresses else "")
+        self._secondary.setText(addresses[1] if len(addresses) > 1 else "")
+
+    def _show_current(self, state) -> None:
+        self._dns_choice, custom = current_choice(state, self._providers_map)
+        self._dns_card.select.set_value(self._dns_choice)
+        self._fill_custom(custom)
+        self._custom.setVisible(self._dns_choice == CUSTOM_DNS_KEY)
+        self._applied_snapshot = self._snapshot()
 
     def _snapshot(self) -> str:
         return "|".join([self._adapter, self._dns_choice, self._primary.text().strip(), self._secondary.text().strip()])
@@ -94,8 +132,9 @@ class DnsPage(Page):
 
     def _on_adapter_change(self, value: str) -> None:
         self._adapter = value or ALL_ADAPTERS_KEY
-        self._applied_snapshot = None
-        self._refresh_status(load_state(self._adapter))
+        state = load_state(self._adapter)
+        self._refresh_status(state)
+        self._show_current(state)
         self._update_apply_button()
 
     def _on_dns_choice_change(self, value: str) -> None:
@@ -147,13 +186,9 @@ class DnsPage(Page):
         adapters = resolve_apply_adapters(self._adapter, state.adapters)
 
         def on_success() -> None:
-            self._dns_choice = AUTO_DNS_KEY
-            self._primary.clear()
-            self._secondary.clear()
-            self._dns_card.select.set_value(AUTO_DNS_KEY)
-            self._custom.setVisible(False)
-            self._applied_snapshot = self._snapshot()
-            self._refresh_status(load_state(self._adapter or None))
+            state = load_state(self._adapter or None)
+            self._refresh_status(state)
+            self._show_current(state)
 
         self._run_bg(lambda: reset_dns_settings(adapters), on_success=on_success)
 
