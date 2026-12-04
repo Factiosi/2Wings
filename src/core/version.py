@@ -1,3 +1,3 @@
 """2Wings application release version."""
 
-__version__ = "2.0.6"
+__version__ = "2.1.0"
