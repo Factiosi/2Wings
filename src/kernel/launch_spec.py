@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,21 +16,26 @@ class WinwsLaunchSpec:
 
 
 def tokenize_winws_args(args: str) -> list[str]:
-    tokens = shlex.split(args, posix=False)
-    return [_normalize_winws_argv_token(token) for token in tokens]
+    """Split like the Windows command line: spaces outside quotes separate, quotes are dropped.
 
-
-def _normalize_winws_argv_token(token: str) -> str:
-    """Strip cmd-style quotes from argv tokens for CreateProcess."""
-    text = token.strip()
-    if text.startswith("--") and "=" in text:
-        key, _, value = text.partition("=")
-        return f"{key}={_strip_outer_quotes(value)}"
-    return _strip_outer_quotes(text)
-
-
-def _strip_outer_quotes(value: str) -> str:
-    text = value.strip()
-    if len(text) >= 2 and text[0] == text[-1] == '"':
-        return text[1:-1]
-    return text
+    ``--hostlist="C:/Program Files/list.txt"`` and ``--lua-init=@"C:/x y/a.lua"``
+    stay one argument each.
+    """
+    tokens: list[str] = []
+    current: list[str] = []
+    started = False
+    in_quotes = False
+    for ch in args:
+        if ch == '"':
+            in_quotes = not in_quotes
+            started = True
+        elif ch.isspace() and not in_quotes:
+            if started:
+                tokens.append("".join(current))
+                current, started = [], False
+        else:
+            current.append(ch)
+            started = True
+    if started:
+        tokens.append("".join(current))
+    return tokens

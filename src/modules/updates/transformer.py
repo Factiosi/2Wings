@@ -11,18 +11,19 @@ from src.core.paths import (
     flowseal_fake_bin_dir,
     flowseal_version_dir,
     flowseal_version_lists_dir,
+    flowseal_version_lua_dir,
     program_root,
     runtime_version_path,
     utils_dir,
 )
-from src.modules.strategies.parser import convert_bat_to_strategy_text, list_strategy_bats
+from src.modules.strategies.parser import ENGINE_LUA_NAMES, convert_bat_to_strategy_text, list_strategy_bats
 
 
 def transform_runtime(source_root: Path) -> None:
     """Install Flowseal utils into the program directory.
 
-    Flowseal's winws.exe and its WinDivert.dll are not copied: the engine is
-    winws2 from zapret2 (modules/updates/engine.py) with its own patched DLL.
+    Flowseal's winws2.exe and its WinDivert.dll are not copied: the engine is
+    winws2 from the official zapret2 release (modules/updates/engine.py).
     """
     program_root().mkdir(parents=True, exist_ok=True)
 
@@ -44,6 +45,20 @@ def transform_fake_bins(source_root: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     for item in src_bin.glob("*.bin"):
         shutil.copy2(item, dest / item.name)
+
+
+def transform_version_lua(source_root: Path, version: str) -> None:
+    """Copy Flowseal Lua into flowseal/<version>/lua/; the zapret2 library comes with the engine."""
+    src_lua = source_root / "lua"
+    dest = flowseal_version_lua_dir(version)
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    if not src_lua.exists():
+        return
+    for item in src_lua.glob("*.lua"):
+        if item.name.lower() not in ENGINE_LUA_NAMES:
+            shutil.copy2(item, dest / item.name)
 
 
 def transform_version_lists(source_root: Path, version: str) -> None:
@@ -90,6 +105,7 @@ def transform_package(
     if not skip_list_updates:
         transform_version_lists(source_root, version)
     flowseal_version_dir(version).mkdir(parents=True, exist_ok=True)
+    transform_version_lua(source_root, version)
     transform_strategies(source_root, version)
     runtime_version_path().write_text(version + "\n", encoding="utf-8")
     bootstrap_user_lists(source_root if not skip_list_updates else None)

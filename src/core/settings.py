@@ -19,6 +19,7 @@ IpsetFilterMode = Literal["loaded", "none", "any"]
 VersionRetention = Literal["all", "latest_only", "keep_previous"]
 StrategySource = Literal["flowseal", "custom"]
 CloseAction = Literal["exit", "minimize_tray"]
+YoutubeWSMode = Literal["disabled", "ws-fake", "ws-disorder", "ws-disorder2"]
 
 
 RETIRED_HOSTS_PROFILE = "zapret_dns"
@@ -30,6 +31,7 @@ class AppSettings:
     selected_strategy: str | None = None
     game_filter: GameFilterMode = "off"
     ipset_filter: IpsetFilterMode = "loaded"
+    youtube_ws: YoutubeWSMode = "ws-disorder"
     skip_list_updates: bool = False
     version_retention: VersionRetention = "keep_previous"
     keep_version_count: int = 2

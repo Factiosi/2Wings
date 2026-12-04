@@ -5,13 +5,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from src.core.debug_log import debug, warn
+from src.core.debug_log import debug
 from src.core.paths import (
-    bin_dir,
     engine_exe,
     flowseal_fake_bin_dir,
     flowseal_user_lists_dir,
     flowseal_version_lists_dir,
+    flowseal_version_lua_dir,
     lua_dir,
     missing_engine_files,
     program_root,
@@ -25,7 +25,8 @@ from src.modules.filters.game_filter import ensure_game_filter_synced, get_game_
 from src.modules.filters.tcp import enable_tcp_timestamps
 from src.modules.strategies.models import Strategy
 from src.modules.strategies.parser import resolve_strategy_args
-from src.modules.strategies.winws2 import ConversionError, inject_tls_watch, to_winws2_argv
+from src.modules.strategies.winws2 import StrategyArgsError, inject_tls_watch, prepare_argv
+from src.modules.strategies.youtube_ws import youtube_ws_args
 
 
 def _validate_assets(args: str) -> str | None:
@@ -55,12 +56,9 @@ def _engine_preflight() -> str | None:
 
 def _winws2_argv(args: str, *, label: str, tls_watch: bool = True) -> tuple[list[str] | None, str | None]:
     try:
-        result = to_winws2_argv(tokenize_winws_args(args), lua_dir=lua_dir())
-    except ConversionError as exc:
-        return None, f"Стратегию «{label}» не удалось перевести на winws2: {exc}"
-    for message in result.warnings:
-        warn("strategies", f"{label}: {message}")
-    argv = result.argv
+        argv = prepare_argv(tokenize_winws_args(args), lua_dir=lua_dir())
+    except StrategyArgsError as exc:
+        return None, f"Стратегия «{label}» не для winws2. {exc}"
     script = tls_watch_script()
     if tls_watch and get_settings().tls_auto_exclude and script.exists():
         writable = winws2_writable_dir()
@@ -68,6 +66,25 @@ def _winws2_argv(args: str, *, label: str, tls_watch: bool = True) -> tuple[list
         writable.parent.mkdir(parents=True, exist_ok=True)
         argv = inject_tls_watch(argv, script=script, writable_dir=writable)
     return argv, None
+
+
+def _resolve(args: str, version: str | None) -> str:
+    settings = get_settings()
+    game_tcp, game_udp = get_game_filter_ports(settings.game_filter)
+    ws_options, ws_profile = youtube_ws_args(settings.youtube_ws)
+    return resolve_strategy_args(
+        args,
+        bin_dir=flowseal_fake_bin_dir(),
+        lists_dir=flowseal_version_lists_dir(version) if version else flowseal_user_lists_dir(),
+        user_lists_dir=flowseal_user_lists_dir(),
+        root_dir=program_root(),
+        game_filter_tcp=game_tcp,
+        game_filter_udp=game_udp,
+        lua_dir=flowseal_version_lua_dir(version) if version else lua_dir(),
+        engine_lua_dir=lua_dir(),
+        youtube_ws_options=ws_options,
+        youtube_ws_profile=ws_profile,
+    )
 
 
 def ensure_runtime_preflight(*, version: str) -> tuple[bool, str]:
@@ -93,16 +110,7 @@ def build_winws_launch(
         debug("strategies", message, level="error")
         return None, message
 
-    game_tcp, game_udp = get_game_filter_ports(settings.game_filter)
-    args = resolve_strategy_args(
-        strategy.args_template,
-        bin_dir=flowseal_fake_bin_dir(),
-        lists_dir=flowseal_version_lists_dir(ver),
-        user_lists_dir=flowseal_user_lists_dir(),
-        root_dir=program_root(),
-        game_filter_tcp=game_tcp,
-        game_filter_udp=game_udp,
-    )
+    args = _resolve(strategy.args_template, ver)
     missing = _validate_assets(args)
     if missing:
         debug("strategies", missing, level="error")
@@ -115,7 +123,7 @@ def build_winws_launch(
     spec = WinwsLaunchSpec(
         exe=engine_exe(),
         argv=argv,
-        cwd=bin_dir(),
+        cwd=flowseal_fake_bin_dir(),
         strategy_name=strategy.display_name,
         strategy_id=strategy.id,
     )
@@ -129,18 +137,7 @@ def resolve_custom_args(args: str) -> str:
     %LISTS% points at the user lists for list-*-user.txt / ipset-exclude-user.txt
     and at the active Flowseal version's lists otherwise; absolute paths stay as written.
     """
-    settings = get_settings()
-    version = settings.active_version
-    game_tcp, game_udp = get_game_filter_ports(settings.game_filter)
-    return resolve_strategy_args(
-        args,
-        bin_dir=flowseal_fake_bin_dir(),
-        lists_dir=flowseal_version_lists_dir(version) if version else flowseal_user_lists_dir(),
-        user_lists_dir=flowseal_user_lists_dir(),
-        root_dir=program_root(),
-        game_filter_tcp=game_tcp,
-        game_filter_udp=game_udp,
-    )
+    return _resolve(args, get_settings().active_version)
 
 
 def build_custom_launch(args_text: str) -> tuple[WinwsLaunchSpec | None, str | None]:
@@ -156,7 +153,6 @@ def build_custom_launch(args_text: str) -> tuple[WinwsLaunchSpec | None, str | N
     missing = _validate_assets(args)
     if missing:
         return None, missing
-    # winws1 arguments are converted, winws2 ones pass through.
     argv, error = _winws2_argv(args, label="Своя стратегия")
     if argv is None:
         return None, error
@@ -164,7 +160,7 @@ def build_custom_launch(args_text: str) -> tuple[WinwsLaunchSpec | None, str | N
     spec = WinwsLaunchSpec(
         exe=engine_exe(),
         argv=argv,
-        cwd=bin_dir(),
+        cwd=flowseal_fake_bin_dir(),
         strategy_name="custom",
         strategy_id="custom",
     )

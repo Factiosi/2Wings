@@ -93,6 +93,15 @@ def _is_sha256(value: str) -> bool:
     return len(value) == 64 and all(ch in "0123456789abcdef" for ch in value)
 
 
+# Flowseal 2.0.0 strategies use options that appeared in zapret2 v1.0.7 (--ipcache-hostname, wssize).
+MIN_ENGINE_VERSION = "v1.0.7"
+
+
+def engine_outdated() -> bool:
+    installed = installed_engine_version()
+    return installed is not None and is_remote_newer(installed, MIN_ENGINE_VERSION)
+
+
 def engine_update_available() -> EngineRelease | None:
     release = fetch_engine_release()
     if release and is_remote_newer(installed_engine_version(), release.tag):

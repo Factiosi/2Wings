@@ -229,6 +229,11 @@ def flowseal_version_lists_dir(version: str) -> Path:
     return flowseal_version_dir(version) / "lists"
 
 
+def flowseal_version_lua_dir(version: str) -> Path:
+    """Flowseal Lua (blobs, wssize, quic-upgrade); the zapret2 library is in lua_dir()."""
+    return flowseal_version_dir(version) / "lua"
+
+
 def flowseal_user_lists_dir() -> Path:
     return flowseal_root() / "user_lists"
 

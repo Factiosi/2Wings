@@ -24,6 +24,7 @@ from src.modules.updates.github import (
     check_for_update,
     download_release_to_staging,
     fetch_latest_release_asset_url,
+    is_remote_newer,
 )
 from src.modules.updates.engine import engine_update_available, install_engine
 from src.modules.updates.transformer import promote_staging
@@ -155,11 +156,20 @@ def check_and_apply(*, restart_running: bool = True) -> ApplyResult:
             shutil.rmtree(staging, ignore_errors=True)
 
 
+# The first Flowseal release for winws2; older strategies do not run in 2Wings.
+MIN_FLOWSEAL_VERSION = "2.0.0"
+
+
+def flowseal_outdated(version: str | None) -> bool:
+    return bool(version) and is_remote_newer(version, MIN_FLOWSEAL_VERSION)
+
+
 def run_startup_updates(on_message: MessageCallback | None = None) -> None:
     settings = get_settings()
     if settings.strategy_source != "flowseal":
         return
-    if not settings.auto_check_updates_on_startup and not settings.auto_promote_updates:
+    outdated = flowseal_outdated(settings.active_version)
+    if not settings.auto_check_updates_on_startup and not settings.auto_promote_updates and not outdated:
         return
 
     info_obj = check_for_update(settings.active_version)
@@ -167,7 +177,7 @@ def run_startup_updates(on_message: MessageCallback | None = None) -> None:
         ok, msg, kind = format_check_message(info_obj)
         on_message(msg, error=not ok or kind == "error")
 
-    if settings.auto_promote_updates and (
+    if (settings.auto_promote_updates or outdated) and (
         info_obj.update_available or not has_flowseal_strategies()
     ):
         result = check_and_apply()

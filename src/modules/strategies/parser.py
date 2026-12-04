@@ -1,126 +1,40 @@
-"""Parse winws.exe arguments from flowseal .bat strategy files."""
+"""Read winws2.exe arguments from Flowseal .bat strategy files (Flowseal 2.0.0+)."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-ARGS_WITH_VALUE = frozenset({"sni", "host", "altorder"})
 BAT_LINE_CONTINUATION = re.compile(r"\^\s*$")
-
-
-def _tokenize_batch_line(line: str) -> list[str]:
-    """Tokenize a batch line similarly to `for %%i in (!line!)`."""
-    line = line.strip()
-    if not line:
-        return []
-
-    tokens: list[str] = []
-    current = ""
-    in_quotes = False
-    i = 0
-    while i < len(line):
-        ch = line[i]
-        if ch == '"':
-            in_quotes = not in_quotes
-            current += ch
-        elif ch.isspace() and not in_quotes:
-            if current:
-                tokens.append(current)
-                current = ""
-        else:
-            current += ch
-        i += 1
-    if current:
-        tokens.append(current)
-    return tokens
-
-
-def _merge_tokens(tokens: list[str]) -> str:
-    """Port of service.bat mergeargs logic (lines 296-337)."""
-    mergeargs = 0
-    parts: list[str] = []
-
-    for raw in tokens:
-        arg = raw
-        if arg in ("^", "^^"):
-            continue
-
-        if arg.startswith("--") and mergeargs != 0:
-            mergeargs = 0
-
-        if arg.startswith('"') and arg.endswith('"') and len(arg) >= 2:
-            inner = arg[1:-1]
-            if ":" in inner:
-                arg = f'\\"{inner}\\"'
-            elif inner.startswith("@"):
-                arg = f'\\"@%~dp0{inner[1:]}\\"'
-            else:
-                arg = f'\\"%~dp0{inner}\\"'
-
-        if mergeargs == 1:
-            parts[-1] = f"{parts[-1]},{arg}"
-        elif mergeargs == 3:
-            parts[-1] = f"{parts[-1]}={arg}"
-            mergeargs = 1
-        else:
-            parts.append(arg)
-
-        if arg.startswith("--"):
-            mergeargs = 2
-        elif mergeargs >= 1:
-            if mergeargs == 2:
-                mergeargs = 1
-            key = arg.lstrip("-").split("=", 1)[0].lower()
-            if key in ARGS_WITH_VALUE:
-                mergeargs = 3
-
-    return " ".join(parts)
-
-
-def _normalize_placeholders(args: str) -> str:
-    """Keep flowseal placeholders for runtime resolution."""
-    args = args.replace("EXCL_MARK", "!")
-    args = args.strip().strip('"')
-    args = re.sub(r'\\"%~dp0([^"\\]+)\\"', r'"%BIN%\\1"', args)
-    args = re.sub(r'\\"@%~dp0([^"\\]+)\\"', r'"@%BIN%\\1"', args)
-    args = args.replace("\\\"", '"')
-    args = args.replace("%~dp0", "%ROOT%")
-    return " ".join(args.split())
+ENGINE_EXE = "winws2.exe"
+# Lua files that come with the zapret2 engine, not with Flowseal.
+ENGINE_LUA_NAMES = ("zapret-lib.lua", "zapret-antidpi.lua")
 
 
 def parse_bat_file(bat_path: Path) -> str:
-    """Extract winws.exe argument string from a strategy .bat file."""
-    text = bat_path.read_text(encoding="utf-8", errors="replace")
-    lines = text.splitlines()
+    """Return the winws2.exe arguments of a strategy .bat with its placeholders kept.
 
+    %BIN%, %LISTS%, %LUA%, %GameFilterTCP%, %GameFilterUDP%, %YoutubeWSOptions%
+    and %YoutubeWSProfile% are resolved at launch (``resolve_strategy_args``).
+    """
+    text = bat_path.read_text(encoding="utf-8", errors="replace")
     capture = False
     chunks: list[str] = []
-
-    for raw_line in lines:
-        line = raw_line.replace("^!", "EXCL_MARK")
-        if "winws.exe" in line.lower():
-            capture = True
-            lower = line.lower()
-            idx = lower.index("winws.exe")
-            line = line[idx + len("winws.exe") :]
-            line = line.lstrip().lstrip('"').lstrip()
-
+    for raw_line in text.splitlines():
+        line = raw_line.replace("^!", "!")
         if not capture:
-            continue
-
+            lower = line.lower()
+            if ENGINE_EXE not in lower:
+                continue
+            capture = True
+            line = line[lower.index(ENGINE_EXE) + len(ENGINE_EXE) :].lstrip('"')
         line = BAT_LINE_CONTINUATION.sub("", line).strip()
-        if not line:
-            continue
-        chunks.append(line)
-
-    if not chunks:
-        raise ValueError(f"No winws.exe invocation found in {bat_path.name}")
-
-    combined = " ".join(chunks)
-    tokens = _tokenize_batch_line(combined)
-    merged = _merge_tokens(tokens)
-    return _normalize_placeholders(merged)
+        if line and not line.startswith("::"):
+            chunks.append(line)
+    if not capture:
+        raise ValueError(f"No {ENGINE_EXE} invocation found in {bat_path.name}")
+    args = " ".join(chunks).replace("%~dp0", "%ROOT%")
+    return " ".join(args.split())
 
 
 def list_strategy_bats(root: Path) -> list[Path]:
@@ -146,6 +60,11 @@ def read_strategy_args(strategy_path: Path) -> str:
     return " ".join(lines)
 
 
+def _dir(path: Path, *, slash: bool = False) -> str:
+    text = str(path).rstrip("\\/") + "\\"
+    return text.replace("\\", "/") if slash else text
+
+
 def resolve_strategy_args(
     args_template: str,
     *,
@@ -155,16 +74,32 @@ def resolve_strategy_args(
     root_dir: Path,
     game_filter_tcp: str,
     game_filter_udp: str,
+    lua_dir: Path | None = None,
+    engine_lua_dir: Path | None = None,
+    youtube_ws_options: str = "",
+    youtube_ws_profile: str = "",
 ) -> str:
-    """Substitute placeholders for Windows service binPath."""
+    """Substitute the placeholders of a Flowseal strategy.
+
+    %LUA% is the Flowseal Lua of the version, except the zapret2 library that
+    comes with the engine. Lua paths use forward slashes: winws2 drops
+    backslashes in --lua-init.
+    """
     result = args_template
+    result = result.replace("%YoutubeWSOptions%", youtube_ws_options)
+    result = result.replace("%YoutubeWSProfile%", youtube_ws_profile)
+    if engine_lua_dir is not None:
+        for name in ENGINE_LUA_NAMES:
+            result = result.replace(f"%LUA%{name}", _dir(engine_lua_dir, slash=True) + name)
     replacements = {
-        "%BIN%": str(bin_dir).rstrip("\\/") + "\\",
-        "%LISTS%": str(lists_dir).rstrip("\\/") + "\\",
-        "%ROOT%": str(root_dir).rstrip("\\/") + "\\",
+        "%BIN%": _dir(bin_dir),
+        "%LISTS%": _dir(lists_dir),
+        "%ROOT%": _dir(root_dir),
         "%GameFilterTCP%": game_filter_tcp,
         "%GameFilterUDP%": game_filter_udp,
     }
+    if lua_dir is not None:
+        replacements["%LUA%"] = _dir(lua_dir, slash=True)
     for key, value in replacements.items():
         result = result.replace(key, value)
 
@@ -176,4 +111,4 @@ def resolve_strategy_args(
         src = str(user_lists_dir / user_file).replace("/", "\\")
         result = result.replace(f"{replacements['%LISTS%']}{user_file}", src)
 
-    return result.strip()
+    return " ".join(result.split())

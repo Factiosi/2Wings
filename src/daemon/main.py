@@ -23,6 +23,7 @@ from src.modules.lifecycle.public import launch_last_strategy_if_configured
 from src.modules.tls_exclude.watcher import start_watcher as start_tls_exclude_watcher
 from src.modules.strategies.repository import bootstrap_user_lists, list_strategies
 from src.modules.updates.service import ensure_runtime_installed, run_startup_updates
+from src.modules.updates.engine import engine_outdated
 from src.modules.strategy_testing import results as test_results
 from src.modules.strategy_testing.results import load_cache
 from src.modules.strategy_testing.runner import StrategyTestJob, StrategyTestRunner
@@ -115,7 +116,9 @@ class TwoWingsDaemon:
             threading.Thread(
                 target=self._youtube_cache_loop, daemon=True, name="twowings-youtube-cache"
             ).start()
-            runtime_result = ensure_runtime_installed(allow_update=get_settings().auto_promote_updates)
+            runtime_result = ensure_runtime_installed(
+                allow_update=get_settings().auto_promote_updates or engine_outdated()
+            )
             if runtime_result.ok:
                 launch_last_strategy_if_configured(from_daemon=True)
             else:
@@ -267,6 +270,7 @@ class TwoWingsDaemon:
         choices = {
             "game_filter": {"off", "all", "tcp", "udp"},
             "ipset_filter": {"loaded", "none", "any"},
+            "youtube_ws": {"disabled", "ws-fake", "ws-disorder", "ws-disorder2"},
             "version_retention": {"all", "latest_only", "keep_previous"},
             "theme_mode": {"auto", "dark", "light"},
             "strategy_source": {"flowseal", "custom"},

@@ -47,7 +47,7 @@ TwoWingsUpdate.exe                   # окно обновления, Win32 бе
 | winws2, WinDivert, cygwin | `{program_root}/bin`, версия zapret2 — `{program_root}/engine-version.txt` |
 | Lua zapret2 | `{program_root}/lua` |
 | utils Flowseal | `{program_root}/utils` |
-| стратегии и листы Flowseal | `%APPDATA%\2Wings\strategies\flowseal\{version}\` (`*.txt`, `lists\`) |
+| стратегии, листы и Lua Flowseal | `%APPDATA%\2Wings\strategies\flowseal\{version}\` (`*.txt`, `lists\`, `lua\`) |
 | листы пользователя | `%APPDATA%\2Wings\strategies\flowseal\user_lists\` |
 | фейки | `%APPDATA%\2Wings\strategies\flowseal\bin\` |
 | настройки | `%APPDATA%\2Wings\settings.json` |
@@ -66,7 +66,7 @@ TwoWingsUpdate.exe                   # окно обновления, Win32 бе
 - Hosts-сервисы — один DNS-профиль на все, без подмены другим профилем. Zapret DNS не возвращать. SQLite каталога — только через `closing(...)`.
 - Служба WinDivert удаляется только после выхода движка и с ожиданием удаления: иначе следующий запуск падает с кодом 1058.
 - Движок — только из официального релиза zapret2 со сверкой `sha256sum.txt`. `winws.exe` и `WinDivert.dll` из Flowseal не ставить.
-- Конвертер winws1 → winws2: опция без точного аналога — `ConversionError`, а не молчаливая потеря.
+- Стратегии — только winws2 (Flowseal 2.0.0+). Опции winws1 — `StrategyArgsError`, а не запуск с другим смыслом.
 - Тестируемая стратегия не правит листы: в тестах `tls_watch=False`.
 
 **Релизы**
@@ -119,7 +119,7 @@ TwoWingsUpdate.exe                   # окно обновления, Win32 бе
 | `twowings-release` | выпуск (`/twowings-release X.Y.Z`), сборка установщика |
 | `twowings-structure` | новая папка, модуль, страница, тест, скрипт, документ, ассет |
 | `unslop-ui` (глобальный) | тексты и лишние украшения интерфейса — с правилами раздела «Интерфейс» |
-| `twowings-winws2` | движок, конвертер, Lua, автоисключение TLS, ошибки запуска |
+| `twowings-winws2` | движок, разбор стратегий Flowseal, Lua, автоисключение TLS, ошибки запуска |
 | `twowings-hosts` | hosts, DNS, «сервис не открывается» |
 | `twowings-test` | прогон тестов, смысл ячеек теста стратегий |
 

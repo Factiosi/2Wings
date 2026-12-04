@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.core.settings import GameFilterMode, IpsetFilterMode
+from src.core.settings import GameFilterMode, IpsetFilterMode, YoutubeWSMode
 
 GAME_FILTER_OPTIONS: list[tuple[GameFilterMode, str]] = [
     ("off", "Выключен"),
@@ -15,6 +15,13 @@ IPSET_FILTER_OPTIONS: list[tuple[IpsetFilterMode, str]] = [
     ("none", "Отключён"),
     ("loaded", "Из листа"),
     ("any", "Все IP"),
+]
+
+YOUTUBE_WS_OPTIONS: list[tuple[YoutubeWSMode, str]] = [
+    ("disabled", "Выключен"),
+    ("ws-fake", "ws-fake"),
+    ("ws-disorder", "ws-disorder"),
+    ("ws-disorder2", "ws-disorder2"),
 ]
 
 _GAME_LABELS = dict(GAME_FILTER_OPTIONS)

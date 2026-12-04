@@ -29,6 +29,7 @@ from src.ui.dispatch import run_bg, ui_call
 from src.ui.filter_labels import (
     GAME_FILTER_OPTIONS,
     IPSET_FILTER_OPTIONS,
+    YOUTUBE_WS_OPTIONS,
     game_filter_label,
     ipset_filter_label,
 )
@@ -39,12 +40,8 @@ POLL_MS = 2000
 RESYNC_MS = 500
 RESYNC_ATTEMPTS = 6
 CUSTOM_HINT = (
-    "Здесь можно указать свою стратегию в формате winws1 или winws2. Пример: "
-    "--filter-tcp=2053,2083,2087,2096,8443 --hostlist-domains=discord.media. "
-    'Листы — полным путём: --hostlist="C:\\Users\\User\\Documents\\zapret\\list-general.txt", '
-    f'или пользовательские листы {APP_NAME}: --hostlist="%LISTS%list-general-user.txt" '
-    "(также list-exclude-user.txt, ipset-exclude-user.txt). "
-    'Фейки Flowseal — "%BIN%имя.bin", порты игрового фильтра — %GameFilterTCP% и %GameFilterUDP%.'
+    "Аргументы winws2, как в стратегиях Flowseal: "
+    '%LISTS%, %BIN%, %LUA%, %GameFilterTCP%, %GameFilterUDP%'
 )
 
 
@@ -153,6 +150,13 @@ class HomePage(Page):
                     settings.ipset_filter,
                     self._on_ipset_change,
                     icon=Lucide("filter"),
+                ),
+                select_card(
+                    "YouTube WS",
+                    YOUTUBE_WS_OPTIONS,
+                    settings.youtube_ws,
+                    self._on_youtube_ws_change,
+                    icon=Lucide("play"),
                 ),
             ),
         )
@@ -348,6 +352,12 @@ class HomePage(Page):
             return
         apply_game_filter(settings.active_version, mode)  # type: ignore[arg-type]
         self._restart_after_filter("Game filter", game_filter_label(mode))
+
+    def _on_youtube_ws_change(self, mode: str) -> None:
+        settings = get_settings()
+        settings.youtube_ws = mode  # type: ignore[assignment]
+        save_settings(settings)
+        self._restart_after_filter("YouTube WS", dict(YOUTUBE_WS_OPTIONS).get(mode, mode))
 
     def _on_ipset_change(self, mode: str) -> None:
         settings = get_settings()
