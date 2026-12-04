@@ -13,7 +13,6 @@ from qfluentwidgets import (
     HorizontalSeparator,
     PrimaryPushButton,
     PushButton,
-    RadioButton,
     SimpleCardWidget,
     VerticalSeparator,
 )
@@ -196,7 +195,6 @@ class StrategiesPage(Page):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self._test_type = "standard"
         self._tests_running = False
         self._last_daemon_current: str | None = None
         self._seen_daemon_completed: set[str] = set()
@@ -242,12 +240,6 @@ class StrategiesPage(Page):
         tr.subscribe(self._on_results_change)
         self._results_unsubscribe = lambda: tr.unsubscribe(self._on_results_change)
 
-        standard = RadioButton("Стандартный тест (HTTP / Ping)")
-        standard.setChecked(True)
-        standard.toggled.connect(lambda on: self._set_test_type("standard") if on else None)
-        dpi = RadioButton("Проверка DPI (TCP 16–20 freeze)")
-        dpi.toggled.connect(lambda on: self._set_test_type("dpi") if on else None)
-
         self._start_btn = PrimaryPushButton(Lucide("play"), "Запуск тестов")
         self._start_btn.clicked.connect(self._start_tests)
         self._stop_btn = PushButton(Lucide("square"), "Остановка тестов")
@@ -263,7 +255,6 @@ class StrategiesPage(Page):
         self._list.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         self.add(
-            Group("Тип тестирования", Panel(standard, dpi, spacing=8)),
             Group(
                 "Стратегии к тестированию",
                 Panel(
@@ -281,9 +272,6 @@ class StrategiesPage(Page):
             self._list.addWidget(BodyLabel("Сначала установите версию flowseal"))
             self._master.setEnabled(False)
         self._update_buttons()
-
-    def _set_test_type(self, value: str) -> None:
-        self._test_type = value
 
     # list ----------------------------------------------------------------------
     def _strategy_sort_key(self, strategy: Strategy) -> tuple[int, str]:
@@ -481,7 +469,7 @@ class StrategiesPage(Page):
             if not ok:
                 self._snack(msg, error=True)
 
-        run_bg(lambda: daemon_test_start(version, self._test_type, chosen), done, name="twowings-test-start")
+        run_bg(lambda: daemon_test_start(version, chosen), done, name="twowings-test-start")
 
     def _stop_tests(self) -> None:
         def done(result) -> None:

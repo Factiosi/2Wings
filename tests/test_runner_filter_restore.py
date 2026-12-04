@@ -39,7 +39,7 @@ class FilterRestoreTests(unittest.TestCase):
 
     def test_run_job_captures_filter_snapshot(self) -> None:
         runner = StrategyTestRunner()
-        job = StrategyTestJob("1.0.0", "standard", ["general"])
+        job = StrategyTestJob("1.0.0", ["general"])
         strategy = MagicMock(id="general", display_name="General")
         with patch(
             "src.modules.strategy_testing.runner.list_strategies",

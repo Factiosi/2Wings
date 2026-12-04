@@ -21,7 +21,7 @@ description: >-
 Устройство — `docs/STRATEGY_TESTING.md`.
 
 
-- Проба — `src/modules/strategy_testing/probe.py`: на каждый адрес `curl.exe` с `--http1.1`, `--tlsv1.2`, `--tlsv1.3`, плюс пинг DNS-серверов. DPI-тест — `dpi_probe.py`.
+- Проба — `src/modules/strategy_testing/probe.py`: на каждый адрес `curl.exe` с `--http1.1`, `--tlsv1.2`, `--tlsv1.3`, плюс пинг DNS-серверов.
 - Вердикт — `score_results` в `probe.py` и `_score_to_status` в `runner.py`: все засчитанные ячейки OK — «Полностью работает», от половины — «Частично».
 - **TLS 1.3 показывается, но не засчитывается** (`UNSCORED_LABELS`). Системный `curl.exe` работает через Schannel, а curl включает TLS 1.3 на Schannel только с Windows 11 / Server 2022 (сборка 20348+). На Windows 10 там всегда UNSUP, ключ реестра этого не меняет; браузеры используют свои TLS-библиотеки.
 - Код curl 35 сейчас тоже даёт UNSUP — так маскируется обрыв рукопожатия DPI. Чинить вместе с переходом проверки TLS 1.3 на Python, если пользователь попросит.

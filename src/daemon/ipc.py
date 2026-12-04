@@ -98,13 +98,12 @@ def daemon_open_ui() -> tuple[bool, str]:
         return False, str(exc)
 
 
-def daemon_test_start(version: str, test_type: str, strategy_ids: list[str]) -> tuple[bool, str]:
+def daemon_test_start(version: str, strategy_ids: list[str]) -> tuple[bool, str]:
     try:
         response = _send_recv(
             {
                 "cmd": "test_start",
                 "version": version,
-                "test_type": test_type,
                 "strategy_ids": strategy_ids,
             },
             timeout=_SLOW_TIMEOUT,

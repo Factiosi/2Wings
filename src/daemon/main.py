@@ -218,7 +218,6 @@ class TwoWingsDaemon:
         if not self._bootstrap_done.is_set():
             return False, "2Wings ещё инициализируется. Повторите через несколько секунд."
         version = str(request.get("version") or "").strip()
-        test_type = str(request.get("test_type") or "standard").strip()
         raw_ids = request.get("strategy_ids")
         if not isinstance(raw_ids, list) or len(raw_ids) > 500:
             return False, "Некорректный список стратегий."
@@ -230,7 +229,7 @@ class TwoWingsDaemon:
             self._test_ok = True
             self._test_message = "Тесты запущены."
             return self._test_runner.start(
-                StrategyTestJob(version, test_type, strategy_ids),
+                StrategyTestJob(version, strategy_ids),
                 on_done=self._test_done,
             )
 

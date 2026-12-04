@@ -28,7 +28,6 @@ from src.modules.strategies.launcher import build_winws_launch, ensure_runtime_p
 from src.modules.strategies.repository import list_strategies
 from src.modules.strategy_testing import journal as tls
 from src.modules.strategy_testing import results as tr
-from src.modules.strategy_testing.dpi_probe import format_dpi_lines, probe_dpi_with_callback
 from src.modules.strategy_testing.probe import format_probe_lines, probe_all_targets_with_callback, score_results
 
 
@@ -95,9 +94,8 @@ def _restore_filter_snapshot(snapshot: _FilterSnapshot) -> None:
 
 
 class StrategyTestJob:
-    def __init__(self, version: str, test_type: str, strategy_ids: list[str]) -> None:
+    def __init__(self, version: str, strategy_ids: list[str]) -> None:
         self.version = version
-        self.test_type = test_type
         self.strategy_ids = strategy_ids
 
 
@@ -155,8 +153,6 @@ class StrategyTestRunner:
             return False, "Тесты уже выполняются."
         if not job.strategy_ids:
             return False, "Не выбрано ни одной стратегии."
-        if job.test_type not in {"standard", "dpi"}:
-            return False, f"Неизвестный тип теста: {job.test_type}."
 
         from src.modules.strategy_testing.curl import curl_available
 
@@ -212,19 +208,13 @@ class StrategyTestRunner:
         total: int,
     ) -> None:
         tls.append("> Проверка целей…", level=tls.TestLogLevel.INFO)
-        tr.set_probe_loading(strategy.id, version=job.version, test_type=job.test_type)
+        tr.set_probe_loading(strategy.id, version=job.version)
 
         def on_target(result) -> None:
             tr.apply_probe_result(strategy.id, result, version=job.version)
 
-        if job.test_type == "dpi":
-            results = probe_dpi_with_callback(on_target)
-            format_lines = format_dpi_lines
-        else:
-            results = probe_all_targets_with_callback(on_target)
-            format_lines = format_probe_lines
-
-        for line in format_lines(results):
+        results = probe_all_targets_with_callback(on_target)
+        for line in format_probe_lines(results):
             tls.append_from_console(line)
 
         passed, score_total = score_results(results)
@@ -267,8 +257,7 @@ class StrategyTestRunner:
         stop_strategy(cleanup_windivert=False)
         tr.begin_test_run(version=job.version)
         tls.clear()
-        label = "DPI" if job.test_type == "dpi" else "стандартный"
-        tls.append(f"Запуск тестов ({label})…", level=tls.TestLogLevel.INFO)
+        tls.append("Запуск тестов…", level=tls.TestLogLevel.INFO)
         gf_mode = read_game_filter_mode(job.version)
         gf_tcp, gf_udp = get_game_filter_ports(gf_mode)
         gf_label = {
@@ -295,7 +284,7 @@ class StrategyTestRunner:
             debug("strategy_testing", f"testing [{index}/{len(selected)}] {strategy.display_name}")
             self._phase = "testing"
             self._active_strategy_id = strategy.id
-            tr.set_running(strategy.id, version=job.version, test_type=job.test_type)
+            tr.set_running(strategy.id, version=job.version)
             tls.append(
                 f"--- [{index}/{len(selected)}] {strategy.display_name} ---",
                 level=tls.TestLogLevel.INFO,
