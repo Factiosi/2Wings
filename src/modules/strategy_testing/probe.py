@@ -31,6 +31,7 @@ class TargetProbeResult:
     name: str
     http_tokens: tuple[str, ...]
     ping: str
+    host: str = ""
 
 
 def load_targets(path: Path | None = None) -> list[ProbeTarget]:
@@ -163,7 +164,7 @@ def _probe_url(target: ProbeTarget) -> TargetProbeResult:
 
     host = target.url.replace("https://", "").replace("http://", "").split("/")[0]
     ping = _probe_ping(host)
-    return TargetProbeResult(target.name, tuple(tokens), ping)
+    return TargetProbeResult(target.name, tuple(tokens), ping, host)
 
 
 def _probe_target(target: ProbeTarget) -> TargetProbeResult:
@@ -204,15 +205,24 @@ def probe_all_targets_with_callback(
 # TLS 1.3 is shown but not scored: curl on Windows 10 (Schannel) cannot do it, and
 # sites still accept TLS 1.2, so a strategy that passes everything else works fully.
 UNSCORED_LABELS = ("TLS1.3:",)
+# YouTube WS shrinks the TCP window for googlevideo.com; curl's TLS 1.2 handshake
+# breaks on it (code 35) while TLS 1.3, which browsers use, passes.
+YOUTUBE_WS_DOMAIN = "googlevideo.com"
 
 
-def score_results(results: list[TargetProbeResult]) -> tuple[int, int]:
+def _youtube_ws_host(host: str) -> bool:
+    host = host.lower()
+    return host == YOUTUBE_WS_DOMAIN or host.endswith("." + YOUTUBE_WS_DOMAIN)
+
+
+def score_results(results: list[TargetProbeResult], *, youtube_ws: bool = False) -> tuple[int, int]:
     passed = 0
     total = 0
     for item in results:
         if item.http_tokens:
+            skip_tls12 = youtube_ws and _youtube_ws_host(item.host)
             for token in item.http_tokens:
-                if token.startswith(UNSCORED_LABELS):
+                if token.startswith(UNSCORED_LABELS) or (skip_tls12 and token.startswith("TLS1.2:")):
                     continue
                 total += 1
                 if token.endswith(":OK"):

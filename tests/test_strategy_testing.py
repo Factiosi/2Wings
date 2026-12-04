@@ -68,6 +68,14 @@ class ScoreTests(unittest.TestCase):
         results.append(TargetProbeResult("C", ("HTTP:OK", "TLS1.2:ERROR", "TLS1.3:OK"), "10 ms"))
         self.assertEqual(score_results(results), (5, 6))
 
+    def test_youtube_ws_drops_tls12_of_googlevideo_only(self) -> None:
+        results = [
+            TargetProbeResult("Redirect", ("HTTP:OK", "TLS1.2:UNSUP", "TLS1.3:OK"), "10 ms", "redirector.googlevideo.com"),
+            TargetProbeResult("Web", ("HTTP:OK", "TLS1.2:ERROR", "TLS1.3:OK"), "10 ms", "www.youtube.com"),
+        ]
+        self.assertEqual(score_results(results), (2, 4))
+        self.assertEqual(score_results(results, youtube_ws=True), (2, 3))
+
 
 class ResultCacheSchemaTests(unittest.TestCase):
     def test_stale_three_target_cache_is_ignored(self) -> None:

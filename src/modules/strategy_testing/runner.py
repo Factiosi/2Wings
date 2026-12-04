@@ -217,7 +217,7 @@ class StrategyTestRunner:
         for line in format_probe_lines(results):
             tls.append_from_console(line)
 
-        passed, score_total = score_results(results)
+        passed, score_total = score_results(results, youtube_ws=get_settings().youtube_ws != "disabled")
         status = _score_to_status(passed, score_total) if score_total else "unknown"
         detail = ""
         if status == "unknown":
