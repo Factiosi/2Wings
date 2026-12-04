@@ -79,7 +79,7 @@ class SettingsPage(Page):
                 "Поведение",
                 self._bool_card("Добавить в автозапуск", "autostart_enabled", autostart=True, icon=Lucide("power")),
                 self._bool_card(
-                    "Запускать последнюю активную стратегию вместе с запуском программы",
+                    "Запускать последнюю стратегию при старте",
                     "launch_last_strategy_on_startup",
                     icon=Lucide("play"),
                 ),
@@ -93,7 +93,7 @@ class SettingsPage(Page):
                 ),
                 switch_card(
                     "Настройки для продвинутых пользователей",
-                    "Открывает «Изменение DNS», «Редактирование hosts» и выбор источника стратегий, в том числе свою стратегию.",
+                    "DNS, hosts и своя стратегия",
                     settings.advanced_mode,
                     self._on_advanced_mode,
                     icon=Lucide("wrench"),
@@ -114,10 +114,8 @@ class SettingsPage(Page):
             )
         strategies.add(
             switch_card(
-                "Автоматическое внесение доменов и IP в исключения при ошибке TLS",
-                "Если сервер отвергает изменённое обходом TLS-рукопожатие (в браузере — ERR_SSL_PROTOCOL_ERROR), "
-                "домен попадает в list-exclude-user.txt, а для игровых и IP-профилей — адрес в ipset-exclude-user.txt. "
-                "Сайт откроется со следующей попытки.",
+                "Исключать сайты с ошибкой TLS",
+                "Например, ERR_SSL_PROTOCOL_ERROR в браузере",
                 settings.tls_auto_exclude,
                 self._on_tls_auto_exclude,
                 icon=Lucide("shield-check"),
@@ -135,7 +133,7 @@ class SettingsPage(Page):
                 "Консоль",
                 OptionCard(
                     "Консоль отладки",
-                    "Пишет все действия приложения подробно. Записи старше 1 часа удаляются автоматически.",
+                    "Записи хранятся час",
                     console,
                     icon=Lucide("square-terminal"),
                 ),
