@@ -105,4 +105,3 @@ dist\2Wings\2Wings.exe --debug-console
 - Сборка идёт через MinGW (`--mingw64`), компилятор Nuitka скачивает сам. Visual Studio не нужна.
 - Сборка сначала удаляет `dist\2Wings`. Если там запускался обход, `WinDivert64.sys` занят и удаление падает: переименуй папку и собери снова.
 - Версия в файле — только числа: приставка `-dev` срезается в `build_nuitka.ps1`.
-- Агенту `-ExecutionPolicy Bypass` среда блокирует: запускать `powershell -File scripts\…`. Режим `-Publish` вслепую не запускать — порядок выпуска в скиле `twowings-release`.

@@ -1,6 +1,6 @@
 # Движок winws2 и стратегии
 
-Читать при правке `src/modules/strategies`, `src/kernel`, `assets/lua`, `src/modules/tls_exclude`, `src/modules/updates/engine.py`, своей стратегии и при ошибках запуска winws2. Порядок работы — скил `twowings-winws2`.
+Движок winws2 и запуск стратегий. Код — `src/kernel`, `src/modules/strategies`, `src/modules/tls_exclude`, `src/modules/updates/engine.py` и `assets/lua`.
 
 ## Поток запуска
 

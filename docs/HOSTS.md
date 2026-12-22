@@ -1,6 +1,6 @@
 # Редактор hosts и DNS
 
-Читать при правке `src/modules/hosts`, `src/modules/dns`, страниц «Редактирование hosts» и «Изменение DNS», и когда сервис не открывается через hosts или DNS. Порядок работы и разбор жалоб — скил `twowings-hosts`.
+Как устроены страницы «Редактирование hosts» и «Изменение DNS». Код — `src/modules/hosts` и `src/modules/dns`.
 
 ## Свои блоки
 
