@@ -34,9 +34,7 @@ def _log(msg: str, level: str = "INFO") -> None:
         debug("dns", msg)
 
 
-# ──────────────────────────────────────────────────────────────────────
-#  Win32 API структуры и константы
-# ──────────────────────────────────────────────────────────────────────
+# Win32 API структуры и константы
 
 # IP Helper API
 iphlpapi = windll.iphlpapi
@@ -163,9 +161,7 @@ class DNS_INTERFACE_SETTINGS3(Structure):
         ("ProfileServerProperties", POINTER(DNS_SERVER_PROPERTY)),
     ]
 
-# ──────────────────────────────────────────────────────────────────────
-#  Константы исключений
-# ──────────────────────────────────────────────────────────────────────
+# Константы исключений
 DEFAULT_EXCLUSIONS: list[str] = [
     "vmware", "outline-tap", "openvpn", "virtualbox", "hyper-v", "vmnet",
     "tap-windows", "tuntap", "wireguard", "protonvpn", "proton vpn",
@@ -194,9 +190,7 @@ PHYSICAL_NETWORK_PNP_PREFIXES = (
 WMI_DNS_ADAPTER_TYPE_IDS = {0, 9}
 NATIVE_DNS_ADAPTER_TYPES = {MIB_IF_TYPE_ETHERNET, MIB_IF_TYPE_IEEE80211}
 
-# ──────────────────────────────────────────────────────────────────────
-#  Вспомогательные функции
-# ──────────────────────────────────────────────────────────────────────
+# Вспомогательные функции
 
 def _normalize_alias(alias: str) -> str:
     """Нормализация имени адаптера"""
@@ -221,9 +215,7 @@ def refresh_exclusion_cache() -> None:
     """Сброс кэша исключений"""
     _get_dynamic_exclusions.cache_clear()
 
-# ──────────────────────────────────────────────────────────────────────
-#  Низкоуровневые Win32 функции
-# ──────────────────────────────────────────────────────────────────────
+# Низкоуровневые Win32 функции
 
 def get_adapters_info_native() -> List[Dict]:
     """Получает информацию об адаптерах через IP Helper API"""
